@@ -1,150 +1,121 @@
 # Parameter-Efficient Adaptation of DINOv2-Small for Dental Radiograph Classification
 
-Code, split files and analysis notebooks for the paper
+This repository contains the code notebooks and patient-level data split files for a study of parameter-efficient adaptation of vision models to dental radiograph classification.
 
-> **Parameter-Efficient Adaptation of DINOv2-Small for Dental Radiograph Classification: A Comparative Study of Fine-Tuning Strategies, Data Efficiency, and Interpretability**
-> Sabbir Sharif, Fateha Hossain Anushka, MD Sazzadur Ahamed — Daffodil International University
-> *[EDIT: journal / arXiv link and year once available]*
+**Manuscript:** *Parameter-Efficient Adaptation of DINOv2-Small for Dental Radiograph Classification: A Comparative Study of Fine-Tuning Strategies, Data Efficiency, and Interpretability*
 
-The study compares five adaptation strategies for DINOv2-Small (linear probe, VPT-Shallow, LoRA on attention, LoRA on attention + MLP, bottleneck adapters), full fine-tuning of DINOv2-Small, and a fully fine-tuned ResNet-50 on four-class single-tooth periapical radiograph classification (Caries, Crowned, Root Canal, Healthy). Full fine-tuning, adapters, LoRA (attention + MLP) and ResNet-50 are also retrained on 50% and 20% of the training images. Linear probes on RAD-DINO and BiomedCLIP are used to check the backbone choice. The analysis covers per-class results, patient-level paired bootstrap tests with Holm correction, calibration and ensemble Grad-CAM.
+**Authors:** Sabbir Sharif, Fateha Hossain Anushka, and MD Sazzadur Ahamed
+**Status:** Submitted to a journal for peer review. A journal citation, DOI, and publication link are not yet available.
 
----
+The experiments compare adaptation strategies for DINOv2-Small on four-class, single-tooth periapical radiographs from DentIRO. All primary splits are grouped by patient. The evaluation includes per-class performance, data-efficiency experiments, patient-level statistical comparisons, probability calibration, and Grad-CAM visualizations.
 
-## 1. Repository contents
+## Study at a glance
 
-> **[EDIT]** Adjust the file names to the ones in this repository.
+The study evaluates:
 
-| Path | Purpose |
+- DINOv2-Small with a frozen linear-probe head, shallow visual prompt tuning (VPT), LoRA on attention layers, LoRA on attention and MLP layers, bottleneck adapters, and full fine-tuning.
+- A fully fine-tuned ResNet-50 baseline.
+- Frozen-feature linear probes using RAD-DINO and BiomedCLIP.
+- Training with the full training set and, for selected methods, class-stratified 50% and 20% subsets.
+
+The four classes are **Caries**, **Crowned**, **Root Canal**, and **Healthy**. The primary reported metric is balanced accuracy.
+
+### Main reported findings
+
+With the full training set, mean balanced accuracy across three seeds was 0.9893 for fully fine-tuned DINOv2-Small, 0.9877 for bottleneck adapters, 0.9881 for LoRA on attention and MLP layers, 0.9857 for attention-only LoRA, and 0.9849 for ResNet-50. The adapter and LoRA configurations trained 2.63%, 5.15%, and 2.04% of the parameters, respectively. Patient-level comparisons did not detect a statistically significant balanced-accuracy difference among these five leading methods.
+
+At 20% of the training data, mean balanced accuracy declined by 3.4–4.3 percentage points across the four methods evaluated at that fraction. See the manuscript for the complete results, uncertainty estimates, and interpretation.
+
+## Repository contents
+
+| Path | Description |
 |---|---|
-| `splits/train_split.csv`, `val_split.csv`, `test_split.csv` | Patient-level partition used for every experiment |
-| `splits/train_split_50pct.csv`, `train_split_20pct.csv` | Reduced training subsets (class-wise sampling, `random_state=2025`) |
-| `notebooks/patient_level_split.ipynb` | Creates the patient-level split (seed 42) and verifies it |
-| `notebooks/train_*.ipynb` | Training and test evaluation, one notebook per method (see Section 5) |
-| `notebooks/patient_level_comparison_all_models.ipynb` | Patient-level paired bootstrap, sign-flip test, Holm correction |
-| `notebooks/calibration_analysis*.ipynb` | ECE, Brier score, mean confidence, reliability diagrams |
-| `notebooks/gradcam_ensemble.ipynb` | Ensemble Grad-CAM figure |
-| `results/` | Saved CSV outputs (per-seed metrics, training curves, test predictions) |
+| `data_split/train_split.csv`, `val_split.csv`, `test_split.csv` | Fixed patient-level training, validation, and test partitions |
+| `data_split/train_split_50pct.csv`, `train_split_20pct.csv` | Class-stratified subsets of the training partition for data-efficiency experiments |
+| `notebooks/patient_level_split.ipynb` | Creates and verifies a patient-level 60/20/20 split |
+| `notebooks/stratified_data_subsampling.ipynb` | Creates the 50% and 20% training subsets |
+| `notebooks/dinov2_*.ipynb` | DINOv2-Small linear probe, VPT, LoRA, adapter, and full fine-tuning experiments |
+| `notebooks/resnet50_baseline*.ipynb` | ResNet-50 baseline experiments |
+| `notebooks/raddino_linear_probe.ipynb`, `biomedclip_linear_probe.ipynb` | RAD-DINO and BiomedCLIP frozen-feature probes |
+| `notebooks/patient_level_comparison_all_models_with_fullft_reduced.ipynb` | Patient-level paired comparisons and bootstrap analysis |
+| `notebooks/calibration_analysis_addendum.ipynb` | Calibration analysis, including per-seed and equal-frequency-bin ECE |
+| `notebooks/gradcam_ensemble_readable.ipynb` | Ensemble-level Grad-CAM visualizations |
 
-The images are **not** included. They are available from the DentIRO dataset repository (see Section 2).
+Training outputs, model checkpoints, and DentIRO images are not stored in this repository. The notebooks save experiment outputs to the configured DentIRO working directory.
 
----
+## Data
 
-## 2. Data
+The experiments use the **DentIRO** dataset: 5,300 single-tooth periapical radiographs from 3,243 patients. The dataset is available from its [Figshare record](https://doi.org/10.6084/m9.figshare.32086377.v1). Please follow the dataset record's access and usage terms. The images are not redistributed here.
 
-- **Dataset:** DentIRO, 5,300 single-tooth periapical radiographs from 3,243 patients at two clinics. Shoib *et al.*, DOI: `10.6084/m9.figshare.32086377.v1`.
-- Download the dataset and place the images so that the paths in the `image_path` column of the split files resolve.
-- **[EDIT]** Note any path change that users have to make (for example the Drive folder used in the notebooks: `/content/drive/MyDrive/DentIRO`).
+The split CSVs are included to support consistent evaluation. The patient-level split is random, uses seed 42, and is not stratified by class:
 
-### Patient-level partition
+| Partition | Images | Patients |
+|---|---:|---:|
+| Training | 3,200 | 1,945 |
+| Validation | 1,074 | 649 |
+| Test | 1,026 | 649 |
 
-- The 3,243 unique patient identifiers are sorted and split with scikit-learn `train_test_split` (random seed 42): 60% of the patients for training, and the remaining 40% divided equally into validation and test.
-- Result: **train 3,200 images / 1,945 patients, validation 1,074 / 649, test 1,026 / 649**. All images of a patient belong to the same set. The split is random and not stratified by class.
-- `notebooks/patient_level_split.ipynb` creates the files and checks that no patient occurs in more than one set.
-- **Do not regenerate the split after experiments have started.** Use the provided CSV files for every model and every training fraction.
+All images belonging to a patient are assigned to one partition. The reduced training CSVs are class-stratified subsets sampled with seed 2025; the validation and test sets remain unchanged.
 
----
+### Prepare the data for the notebooks
 
-## 3. Environment
+The notebooks were written for Google Colab and use `/content/drive/MyDrive/DentIRO` as the default `BASE_DIR`. Mount Google Drive in Colab and arrange the dataset and split files as follows, or update `BASE_DIR` and the image-folder paths in the notebook configuration cells:
 
-Experiments were run in Google Colab on a T4 GPU (16 GB).
-
-| Package | Version |
-|---|---|
-| Python | 3.13.16 |
-| PyTorch | 2.11.0+cu130 |
-| torchvision | 0.26.0+cu130 |
-| torchao | 0.18.0 |
-| PEFT | 0.21.2 |
-| scikit-learn | 1.6.1 |
-| NumPy | 2.1.3 |
-| SciPy | 1.16.3 |
-| pandas | 2.2.3 |
-
-The DINOv2-Small weights are loaded with `torch.hub` (`facebookresearch/dinov2`, `dinov2_vits14`). ResNet-50 uses torchvision `IMAGENET1K_V2` weights. RAD-DINO: `microsoft/rad-dino`. BiomedCLIP: `hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224`.
-
-```bash
-pip install torch torchvision peft scikit-learn numpy scipy pandas matplotlib open_clip_torch transformers
+```text
+DentIRO/
+├── Caries/
+├── Crowned/
+├── Root Canal/
+├── Healthy/
+├── train_split.csv
+├── val_split.csv
+├── test_split.csv
+├── train_split_50pct.csv
+└── train_split_20pct.csv
 ```
-*(Install the versions above to reproduce the reported numbers as closely as possible.)*
 
----
+Copy the corresponding CSVs from this repository's `data_split/` directory into `DentIRO/`. The notebooks use the CSV `filename` and `class_label` columns to locate and label images. Check that each filename resolves within the configured class folders before training.
 
-## 4. Experimental setup (summary)
+The split-generation notebook is provided for transparency. For reproducing the reported experiments, use the committed CSVs rather than regenerating them.
 
-| Item | Setting |
+## Experimental protocol
+
+The following summarizes the shared training setup described in the manuscript and notebooks. Method-specific details are in each notebook.
+
+| Setting | Configuration |
 |---|---|
-| Input | 224 × 224, gray channel replicated to 3 channels, ImageNet normalization |
-| Augmentation (training only) | Random horizontal flip (p = 0.5), random rotation within ±10° |
-| Loss | Weighted cross-entropy with label smoothing 0.1; inverse-frequency class weights recomputed for each training subset |
-| Optimizer | AdamW, weight decay 0.01, batch size 32, no gradient clipping, no mixed precision |
-| Schedule | Linear warm-up over 10% of the steps, then cosine decay to zero, defined over 30 epochs |
-| Stopping | At most 30 epochs; early stopping on validation macro-F1 (patience 7); the checkpoint with the best validation macro-F1 is used for the test set |
-| Seeds | 42, 123, 2024 for every configuration |
-| Head | Dropout 0.1 followed by one linear layer (384 → 4 for DINOv2-Small, 2048 → 4 for ResNet-50) |
+| Input | 224 × 224 pixels; grayscale radiographs converted to RGB; ImageNet normalization |
+| Training augmentation | Random horizontal flip and rotation up to 10° |
+| Loss | Class-weighted cross-entropy with label smoothing of 0.1 |
+| Optimizer | AdamW; batch size 32; weight decay 0.01 |
+| Schedule | Linear warm-up for 10% of steps, then cosine decay |
+| Training limit | Up to 30 epochs; early stopping on validation macro-F1 with patience 7 |
+| Seeds | 42, 123, and 2024 |
+| DINOv2-Small | DINOv2 ViT-S/14 pretrained weights |
+| ResNet-50 | ImageNet-1K V2 pretrained weights |
 
-**Learning rates** (chosen from common defaults and not tuned per method):
+For LoRA, the notebooks use rank 16, alpha 32, and dropout 0.1. The adapter notebook uses a 64-dimensional bottleneck. The VPT-Shallow notebook uses 10 prompt tokens. Learning rates and other method-specific settings are recorded in the training notebooks.
 
-| Method | Module LR | Head LR |
-|---|---|---|
-| DINOv2-S full fine-tune | 1e-5 | 1e-3 |
-| ResNet-50 (full FT) | 1e-4 | 1e-3 |
-| LoRA (attention; attention + MLP), r = 16, α = 32, dropout 0.1 | 1e-4 | 1e-3 |
-| Bottleneck adapters (width 64, dropout 0.1) | 1e-3 | 1e-3 |
-| VPT-Shallow (10 prompt tokens) | 1e-3 | 1e-3 |
-| Linear probes (DINOv2-S, RAD-DINO, BiomedCLIP) | – | 1e-3 |
+The original experiments were run in Google Colab with a T4 GPU (16 GB). The notebooks install or import their dependencies in their setup cells. The recorded package versions were Python 3.13.16, PyTorch 2.11.0+cu130, torchvision 0.26.0+cu130, torchao 0.18.0, PEFT 0.21.2, scikit-learn 1.6.1, NumPy 2.1.3, SciPy 1.16.3, and pandas 2.2.3. Small numerical differences may occur across hardware, package versions, and nondeterministic GPU operations.
 
-BiomedCLIP probe: embeddings computed once from non-augmented images and cached. Full details are in Section 3 of the paper.
+## Reproducing the analyses
 
-**Reported quantities.** Accuracy, per-class results, paired tests and calibration use the three-seed ensemble (mean of the three softmax outputs). Macro-F1, balanced accuracy and the other overall metrics in Table 5 are the mean ± SD over the three single-seed runs.
+Run the notebooks in Google Colab after preparing the data paths above.
 
----
+1. Use the committed split CSVs. Run `patient_level_split.ipynb` only to inspect how the split was generated or to create a separate split for another experiment.
+2. Run the training notebook for each method and seed. The reduced-data notebooks use the matching 50% or 20% training CSV.
+3. Run `patient_level_comparison_all_models_with_fullft_reduced.ipynb` after the model notebooks have produced their prediction files.
+4. Run `calibration_analysis_addendum.ipynb` for the reported calibration analyses.
+5. Run `gradcam_ensemble_readable.ipynb` for ensemble Grad-CAM visualizations.
 
-## 5. How to run
+The statistical notebook uses patient-level paired bootstrap resampling and Holm correction for multiple comparisons. Bootstrap intervals quantify test-set sampling variability; they do not capture variability across training seeds. The study uses one fixed train/validation/test partition and one dataset, so the findings should be interpreted within that scope.
 
-> **[EDIT]** Replace the `train_*.ipynb` names with the actual notebook names.
+## Citation
 
-1. **Split** — run `patient_level_split.ipynb` only if you want to re-create the split (it writes to a new folder and does not overwrite existing files). Otherwise use the provided files in `splits/`.
-2. **Train and evaluate (100% data)** — one notebook per method, for the three seeds. Each notebook saves, per method: per-epoch curves (`training_curve_seed*.csv`), the best weights (`*_weights_seed*.pth`) and `test_evaluation_data_multiseed.npz` (keys include `y_true`, `avg_probs` and `seed_<seed>_probs`).
-3. **Reduced data (50%, 20%)** — run the notebooks for full fine-tuning, adapters, LoRA (attention + MLP) and ResNet-50 with `train_split_50pct.csv` and `train_split_20pct.csv`. Outputs go to folders with the suffix `_50pct` / `_20pct`.
-4. **Statistics** — `patient_level_comparison_all_models.ipynb` reads the `.npz` files and writes the patient-level bootstrap (10,000 resamples, seed 42), the sign-flip test and the Holm-adjusted results to CSV and LaTeX files.
-5. **Calibration** — `calibration_analysis*.ipynb` computes ECE (15 equal-width bins), Brier score, mean confidence and the reliability diagrams.
-6. **Grad-CAM** — `gradcam_ensemble.ipynb` loads the saved weights of the three seeds and produces the ensemble Grad-CAM figure.
+The manuscript has been submitted for journal review. Until publication details are available, cite it using the author list and title above, and use the repository URL when referring to the code. The citation information will be updated when a journal version or DOI is available.
 
-Training time and GPU memory were not recorded, so no timing claims are made in the paper.
+## License and intended use
 
----
+No software license file is currently included in this repository. Contact the authors regarding reuse of the code. DentIRO images remain subject to the dataset provider's terms.
 
-## 6. Mapping from paper to outputs
-
-| Paper item | Produced by |
-|---|---|
-| Table 3 (parameters, model size) | training notebooks (parameter counts, checkpoint sizes) |
-| Tables 5–7 (overall and per-class results, Caries counts) | training notebooks and `.npz` files |
-| Table 8 (reduced data) | training notebooks for 50% and 20% |
-| Table 9 and reliability diagrams (calibration) | `calibration_analysis*.ipynb` |
-| Section 4.6 (statistics) | `patient_level_comparison_all_models.ipynb` |
-| Figure 3 (Grad-CAM) | `gradcam_ensemble.ipynb` |
-
----
-
-## 7. Notes
-
-- Bootstrap intervals describe test-set sampling variability and do not include variability between training seeds.
-- The results come from one dataset, one fixed patient-level split (100 Caries test images) and three seeds. Grad-CAM maps are descriptive and were not reviewed by clinicians.
-- Non-deterministic GPU operations may cause small numerical differences even with the same seeds.
-
-## 8. Citation
-
-<!-- *[EDIT: add the BibTeX entry when the paper is published.]* -->
-
-<!-- ```bibtex
-@article{sharif2026dinov2dental,
-  title   = {Parameter-Efficient Adaptation of DINOv2-Small for Dental Radiograph Classification: A Comparative Study of Fine-Tuning Strategies, Data Efficiency, and Interpretability},
-  author  = {Sharif, Sabbir and Anushka, Fateha Hossain and Ahamed, MD Sazzadur},
-  year    = {2026}
-}
-``` -->
-
-## 9. License
-
-*[EDIT: add a license, for example MIT for the code. The DentIRO images follow the license of the dataset repository.]*
+This repository is for research and reproducibility. The models and visualizations are not validated for clinical diagnosis or treatment decisions.
